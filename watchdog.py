@@ -27,14 +27,14 @@ import rig_io.socket_io as socket_io
 
 # Watch Dog Timer - Called every msec milliseconds to monitor health of app
 class WatchDog:
-    def __init__(self,P,msec):
+    def __init__(self,P,msec,VERBOSITY=0):
 
         self.timer = QTimer()
         self.timer.timeout.connect(self.Monitor)
         self.timer.start(msec)
         self.count=0
         self.P = P
-        self.VERBOSITY=0
+        self.VERBOSITY=VERBOSITY
 
         self.Monitor()
 
@@ -43,8 +43,8 @@ class WatchDog:
         P=self.P
         sock=P.sock
         sock2=P.sock2
-        if self.VERBOSITY>0 or True:
-            print('Watch Dog ...')    # ,end=' ')
+        if self.VERBOSITY>0:
+            print('\nWatch Dog ...')    # ,end=' ')
 
         # Check if rig is available
         ps = self.P.sock.power_switch(-1)
@@ -126,6 +126,8 @@ class WatchDog:
                 except:
                     pass
                 
+        # *** read_meter is now scaled to return S-units - see direct_io.py ***
+        
         # Read S-meter - From newcat.c in hamlib4 for the ft991:
         # value of 0.448 determined by data from W6HN - seems to be pretty linear
         # SMeter, rig answer, fullscale, Rel. Intensity
@@ -144,18 +146,20 @@ class WatchDog:
         # val->i = atoi(retlvl) * (114.0 / 255.0) - 54;
 
         # This is consistent with the accepted definition of S-units but 
-        # seems to read a little low on the ft991a - go with it for now
-        s=sock.read_meter('S') 
+        # seems to read a little low on the ft991a - go with it for now.
+        s=sock.read_meter('S',VERBOSITY=self.VERBOSITY) 
+        #if self.VERBOSITY>=2:
+        #    print('s=',s,type(s))
+        #db=float(s)*114./255.-54.
+        db= 6.*s - 54.
         if self.VERBOSITY>=2:
-            print('s=',s,type(s))
-        db=float(s)*114./255.-54.
-        if self.VERBOSITY>=2:
-            print('S=',s,db)
+            print('S=',s,'\tdB=',db)
         if db<=0:
             txt="S{:.1f}".format((db+54)/9.)
         else:
             txt="S9+"+"{:.1f}".format(db)
-        gui.smeter.setValue(int(s))
+        #gui.smeter.setValue(int(s))
+        gui.smeter.setValue(int(db+54))
         gui.smeter_txt.setText( txt )
 
         # Read power
@@ -170,7 +174,7 @@ class WatchDog:
 
         # Still needs some refinement
         if self.P.sock.rig_type2=='FTdx3000' or self.P.sock.rig_type2=='FT991a':
-            s=sock.read_meter('Power')
+            s=sock.read_meter('Power',VERBOSITY=self.VERBOSITY) 
             if s>150:
                 #watts = s*150./255.
                 watts = s*100./208.
@@ -181,7 +185,7 @@ class WatchDog:
                 #if watts<2:
                 #    watts=0
             if self.VERBOSITY>=2:
-                print('power=',s,watts,dbw)
+                print('Power: s=',s,'\tWatts=',watts,'\tdBW=',dbw)
             gui.pwr.setValue(int(s))
             txt="{:.1f}W".format(watts)
             gui.pwr_txt.setText( txt )
@@ -190,12 +194,10 @@ class WatchDog:
         # Measuremets:
         # 1.1 --> 13
         # 3   --> 128
-        s=sock.read_meter('SWR')
-        if self.VERBOSITY>0:
-            print('swr=',s)
+        s=sock.read_meter('SWR',VERBOSITY=self.VERBOSITY) 
         swr=s*2./128. + 1
         if self.VERBOSITY>=2:
-            print('swr=',s,swr)
+            print('swr: s=',s,'\tswr=',swr)
         gui.swr.setValue(int(s))
         txt="{:.1f}".format(swr)
         gui.swr_txt.setText( txt )
@@ -210,17 +212,17 @@ class WatchDog:
             return
         
         # Read COMP
-        s=sock.read_meter('Comp')
+        s=sock.read_meter('Comp',VERBOSITY=self.VERBOSITY) 
         if self.VERBOSITY>=2:
             print('comp=',s)
         gui.comp.setValue(int(s))
             
         # Read ALC - no markings so use S-meter markings.
         # We're worried about anything above S9 which is about 60 for alc
-        s=sock.read_meter('ALC')
+        s=sock.read_meter('ALC',VERBOSITY=self.VERBOSITY) 
         alc=s/60.
         if self.VERBOSITY>=2:
-            print('alc=',s,alc)
+            print('alc: s=',s,'\talc=',alc)
         gui.alc.setValue(int(s))
         txt="{:.1f}".format(alc)
         gui.alc_txt.setText( txt )

@@ -57,8 +57,8 @@ class RIG_COMMON():
         self.grid.addWidget(self.lcd,row,col,2,4)
 
         # Add Power Switch
+        col+=4
         if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
-            col+=4
             self.pwr_switch = QPushButton('Rig On/Off') 
             self.pwr_switch.setToolTip('Switch Rig On/Off')
             self.pwr_switch.clicked.connect(self.toggle_power_switch)
@@ -72,13 +72,21 @@ class RIG_COMMON():
             #if ps and self.P.sock.rig_type=='Hamlib':
                 # For some reason, Hamlib needs this for things to work properly
                 #split = self.P.sock.split_mode(1)
-            col-=4
         else:
             self.pwr_switch=None
-        
 
+        # Add remote button
+        row+=1
+        self.remote_btn = QPushButton('Remote') 
+        self.remote_btn.setToolTip('Remote Operation')
+        self.remote_btn.clicked.connect(self.toggle_remote)
+        self.grid.addWidget(self.remote_btn,row,col)
+        self.remote_btn.setCheckable( True )
+        #self.remote_btn.setChecked( False )   # Start out with button unchecked, i,e. LOCAL
+        self.toggle_remote()                 # ... and then toggle it so we start out non-remote
+        
         # Add band selector
-        row+=2
+        row+=1
         col=0
         if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
             #row+=1
@@ -96,9 +104,10 @@ class RIG_COMMON():
             self.setRigBand(-1)
 
         # Add memory channel selector
+        col+=2
         if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
-            col+=2
-            self.memchans = [str(x) for x in range(117)]
+            #self.memchans = [str(x) for x in range(117)]
+            self.memchans = [str(mem.chan)+' - '+mem.tag for mem in P.MEM_CHANS]
             #print('chans=',self.memchans)
             lb=QLabel("Mem Chan:")
             self.grid.addWidget(lb,row,col)
@@ -108,8 +117,8 @@ class RIG_COMMON():
             self.grid.addWidget(self.memchan,row,col+1)
 
         # Add split on/off selector
+        col+=2
         if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
-            col+=2
             self.split = QPushButton('Split') 
             self.split.setToolTip('Split On/Off')
             self.split.clicked.connect(self.toggle_split)
@@ -125,8 +134,7 @@ class RIG_COMMON():
                     split = self.P.sock.split_mode(1)
         else:
             self.split=None
-                
-        
+
         # Add Mode selector
         row+=1
         col=0
@@ -160,7 +168,17 @@ class RIG_COMMON():
         self.tuner_btn2.setToolTip('Run Tuner')
         self.tuner_btn2.clicked.connect(self.tune)
         self.grid.addWidget(self.tuner_btn2,row,col)
-            
+
+        # Add QRP/QRO Button
+        col+=1
+        self.qro_qrp_btn = QPushButton('QRO') 
+        self.qro_qrp_btn.setToolTip('Select TX Power')
+        self.qro_qrp_btn.clicked.connect(self.toggle_qro_qrp)
+        self.grid.addWidget(self.qro_qrp_btn,row,col)
+        self.qro_qrp_btn.setCheckable( True )
+        #self.qro_qrp_btn.setChecked( False )   # Start out with button unchecked, i.e. QRO
+        self.toggle_qro_qrp()              
+        
         # Add filter selectors
         col=0
         row+=1
@@ -179,10 +197,11 @@ class RIG_COMMON():
             self.setRigFilter(-1)
         
         # Add S-meter
-        if self.P.sock.rig_type=='Kenwood':
-            MAX_METER=30
-        else:
-            MAX_METER=255
+        #if self.P.sock.rig_type=='Kenwood':
+        #    MAX_METER=30
+        #else:
+        #    MAX_METER=255
+        MAX_METER=114
         row+=1
         lb=QLabel("S-meter:")
         self.grid.addWidget(lb,row,col)
@@ -255,6 +274,7 @@ class RIG_COMMON():
         # Buttons to select audio port
         row+=1
         col=0
+        """
         if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
             self.btn_group=QButtonGroup() 
             self.btns={}
@@ -267,8 +287,17 @@ class RIG_COMMON():
 
             # Make sure source is from front 
             self.btns['Front'].setChecked(True)
+        """
+        self.front_rear_btn = QPushButton('Front/Rear') 
+        self.front_rear_btn.setToolTip('Select Port for Audioo')
+        self.front_rear_btn.setCheckable(True)
+        self.front_rear_btn.clicked.connect(self.toggle_front_rear)
+        self.grid.addWidget(self.front_rear_btn,row,col)
+        #self.front_rear_btn.setChecked( False )   # Start out with button unchecked, i.e. Front ...
+        self.toggle_front_rear()                 # ... and then toggle it so we start out non-remote
             
         # PTT button
+        col+=1
         self.ptt_btn = QPushButton('PTT') 
         self.ptt_btn.setToolTip('Push-to-Talk')
         self.ptt_btn.setCheckable(True)
@@ -379,7 +408,7 @@ class RIG_COMMON():
         
         if ps==None:
             self.pwr_switch.setStyleSheet('QPushButton { \
-            background-color: yello; \
+            background-color: yellow; \
             border :1px inset ; \
             border-radius: 5px; \
             border-color: gray; \
@@ -397,6 +426,7 @@ class RIG_COMMON():
             padding: 4px; \
             }')
             self.pwr_switch.setText('Turn Rig OFF')
+            self.P.POWERED_UP=True
         else:
             self.pwr_switch.setStyleSheet('QPushButton { \
             background-color: limegreen; \
@@ -407,6 +437,7 @@ class RIG_COMMON():
             padding: 4px; \
             }')
             self.pwr_switch.setText('Turn Rig ON')
+            self.P.POWERED_UP=False
         
     # Callback to toggle split mode
     def toggle_split(self):
@@ -421,6 +452,66 @@ class RIG_COMMON():
             self.P.sock.split_mode(1)
             self.split.setChecked( True )
 
+    # Callback to toggle remote opration
+    def toggle_remote(self):
+        print('Toggle REMOTE')
+        if self.remote_btn.isChecked():
+            self.remote_btn.setStyleSheet('QPushButton { \
+            background-color: red; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            src=0
+            prt=0
+            self.remote_btn.setText('Remote')            
+        else:
+            self.remote_btn.setStyleSheet('QPushButton { \
+            background-color: limegreen; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            src=1
+            prt=1
+            self.remote_btn.setText('Local')            
+
+        for mode in ['AM','FM','SSB']:
+            self.P.sock.mic_setting(mode,1,src=src,prt=prt,VERBOSITY=1)
+            
+
+    # Callback to toggle Tx Power between 100W and 5W
+    def toggle_qro_qrp(self):
+        print('Toggle QRO QRP',self.qro_qrp_btn.isChecked())
+        if self.qro_qrp_btn.isChecked():
+            p=5
+            self.qro_qrp_btn.setStyleSheet('QPushButton { \
+            background-color: red; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            self.qro_qrp_btn.setText('QRP')
+        else:
+            p=99
+            self.qro_qrp_btn.setStyleSheet('QPushButton { \
+            background-color: limegreen; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            self.qro_qrp_btn.setText('QRO')
+        self.P.sock.set_power(p)
+        #sys.exit(0)
+        
     # Callback to toggle antenna tuner
     def toggle_tuner(self):
         print('Toggle tuner')
@@ -436,12 +527,15 @@ class RIG_COMMON():
         self.tuner_btn1.setChecked( True )
 
     # Callback for front/rear source buttons
+    """
     def front_rear(self):
+        print('FRONT_REAR ...',self.P.POWERED_UP)
         #b = self.clicked(self.btns)
         b = self.btn_group.sender()
         if not self.P.POWERED_UP:
+            print('Oops')
             return
-        print('btn=',b.text())
+        print('FRONT_REAR: btn=',b.text())
         if b.isChecked():
             print( b.text()+" is checked" )
             m=self.P.sock.mode
@@ -453,16 +547,53 @@ class RIG_COMMON():
             else:
                 src=1
                 prt=1
-            self.P.sock.mic_setting(m,1,src=src,prt=prt)
+            print('\tm=',m,'\tsrc=',src,'\tprt=',prt)
+            self.P.sock.mic_setting(m,1,src=src,prt=prt,VERBOSITY=1)
+    """
+    def toggle_front_rear(self):
+        print('\nToggle FRONT REAR ...',self.front_rear_btn.isChecked())
+        if self.front_rear_btn.isChecked():
+            self.front_rear_btn.setStyleSheet('QPushButton { \
+            background-color: red; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            self.front_rear_btn.setText('Rear')            
+            src=1
+            prt=1
+            lvl=30
+        else:
+            self.front_rear_btn.setStyleSheet('QPushButton { \
+            background-color: limegreen; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            self.front_rear_btn.setText('Front')            
+            src=0
+            prt=0
+            lvl=30
 
+        for mode in ['AM','FM','SSB']:
+            print(' ')
+            self.P.sock.mic_setting(mode,1,src=src,lvl=lvl,prt=prt,VERBOSITY=1)
+            
     # Function to update rig freq
     def setRigFreq(self,f):
         print('setRigFreq:',f)
         self.P.sock.set_freq(f)
 
     # Function to set memory channel
-    def setMemChan(self,ch):
-        print('setMemChan:',ch)
+    def setMemChan(self,idx):
+        print('setMemChan:',idx)
+        lab=self.memchans[idx]
+        ch=int( lab.split('-')[0] )
+        print(lab,ch)
         self.P.sock.set_mem_chan(ch)
 
     # Function to update rig band

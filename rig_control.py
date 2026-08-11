@@ -114,24 +114,23 @@ class RIG_CONTROL():
         # Slider to adjust output power
         row += 1
         col  = 0
-        ncol=5
         lab = QLabel("TX Power:")
-        grid.addWidget(lab,row,0)
+        grid.addWidget(lab,row,col)
         self.pwr_slider = QSlider(Qt.Orientation.Horizontal)
         self.pwr_slider.setMinimum(5)
         self.pwr_slider.setMaximum(100)
         self.pwr_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.pwr_slider.setTickInterval(25)
         self.pwr_slider.valueChanged.connect(self.powerCB)
-        grid.addWidget(self.pwr_slider,row,1,1,ncol-1)
+        grid.addWidget(self.pwr_slider,row,col+1,1,4)
         self.pwr_txt = QLineEdit()
-        grid.addWidget(self.pwr_txt,row,ncol)
+        grid.addWidget(self.pwr_txt,row,col+5)
         
         # Slider to adjust mic gain
         row += 1
         col  = 0
         lab = QLabel("Mic Gain:")
-        grid.addWidget(lab,row,0)
+        grid.addWidget(lab,row,col)
         self.mic_slider = QSlider(Qt.Orientation.Horizontal)
         self.mic_slider.setMinimum(0)
         self.mic_slider.setMaximum(100)
@@ -139,9 +138,9 @@ class RIG_CONTROL():
         self.mic_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.mic_slider.setTickInterval(25)
         self.mic_slider.valueChanged.connect(self.gainCB)
-        grid.addWidget(self.mic_slider,row,1,1,ncol-1)
+        grid.addWidget(self.mic_slider,row,col+1,1,4)
         self.mic_txt = QLineEdit()
-        grid.addWidget(self.mic_txt,row,ncol)
+        grid.addWidget(self.mic_txt,row,col+5)
 
         # Slider to adjust monitor level
         row += 1
@@ -155,10 +154,37 @@ class RIG_CONTROL():
         self.mon_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.mon_slider.setTickInterval(25)
         self.mon_slider.valueChanged.connect(self.monitorCB)
-        grid.addWidget(self.mon_slider,row,1,1,ncol-1)
+        grid.addWidget(self.mon_slider,row,col+1,1,4)
         self.mon_txt = QLineEdit()
-        grid.addWidget(self.mon_txt,row,ncol)
+        grid.addWidget(self.mon_txt,row,col+5)
 
+        col+=6
+        self.mon_btn = QPushButton('Monitor On/Off')
+        self.mon_btn.setToolTip('Toggle Monitor')
+        self.mon_btn.setCheckable(True)
+        self.mon_btn.clicked.connect(self.ToggleMonitor)
+        grid.addWidget(self.mon_btn,row,col)
+        
+        gain=self.P.sock.get_monitor_gain()
+        self.P.sock.set_monitor_gain(gain)
+        self.MonitorOn = True
+
+        # Slider to adjust squelch
+        row += 1
+        col  = 0
+        lab = QLabel("Squelch Level:")
+        grid.addWidget(lab,row,col)
+        self.squelch_slider = QSlider(Qt.Orientation.Horizontal)
+        self.squelch_slider.setMinimum(0)
+        self.squelch_slider.setMaximum(100)
+        self.squelch_slider.setValue(20)
+        self.squelch_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.squelch_slider.setTickInterval(25)
+        self.squelch_slider.valueChanged.connect(self.squelchCB)
+        grid.addWidget(self.squelch_slider,row,col+1,1,4)
+        self.squelch_txt = QLineEdit()
+        grid.addWidget(self.squelch_txt,row,col+5)
+        
         # Misc buttons
         row += 1
         col  = 0
@@ -289,6 +315,9 @@ class RIG_CONTROL():
             return
 
         print('RIG_STATUS: band=',self.sock.band)
+        if 0:
+            b=self.sock.get_band(self.sock.freq * 1e-6)
+            print('\tb=',b,self.sock.freq)
         if self.sock.band=='MW':
             self.band='160m'
         elif self.sock.band=='AIR':
@@ -331,6 +360,18 @@ class RIG_CONTROL():
 
         self.ContestMode=False
         
+    # Callback for Monitor Button
+    def ToggleMonitor(self):
+        self.MonitorOn = not self.MonitorOn
+        print("Toggle Monitor e=",self.MonitorOn)
+        if self.MonitorOn:
+            gain=self.P.sock.get_monitor_gain()
+            self.P.sock.set_monitor_gain(gain)
+            self.mon_btn.setText('Turn Monitor OFF')
+        else:
+            self.P.sock.set_monitor_gain(-1)
+            self.mon_btn.setText('Turn Monitor ON')
+    
     # Callback for Contest Mode
     def ToggleContestMode(self):
         self.ContestMode = not self.ContestMode
@@ -348,6 +389,12 @@ class RIG_CONTROL():
         p = self.mic_slider.value()
         set_mic_gain(self,p)
         self.mic_txt.setText( "{0:,d}".format(p) )
+        
+    # Callback for squelch slider
+    def squelchCB(self):
+        lvl = self.squelch_slider.value()
+        set_squelch_level(self,lvl)
+        self.squelch_txt.setText( "{0:,d}".format(lvl) )
         
     # Callback for monitor level slider
     def monitorCB(self):

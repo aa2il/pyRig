@@ -15,7 +15,7 @@
 #set ROOT="/mnt/sproul"
 set ROOT="/mnt/Calvin"
 #set ROOT="/mnt/Luther"
-#set ROOT="/mnt/marconi"
+set ROOT="/mnt/marconi"
 #set ROOT="/media/${USER}/3D76-ECB1/Xfer"
 #set ROOT="/media/${USER}/cartman"
 #set ROOT="/media/${USER}/acer"
@@ -36,7 +36,7 @@ echo OLD=$old
 #set OLD="work2"
 
 rm -f DIFFS
-foreach i (*.py rotor DIFF *.bat *.md *.txt)
+foreach i (*.py rotor DIFF *.bat *.md *.txt *.csv)
     echo $i
     set n=`diff -w $old/$i $i | wc -l`
     if( !( -e $old/$i ) )then

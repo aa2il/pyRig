@@ -10,6 +10,9 @@
 # Flrig is much better but I mainly want a rotor controller.  Need to spend
 # more time flushing out flrig.
 #
+# Sample usage:
+#     pyRig.py -rig DIRECT FTdx3000
+#
 ############################################################################
 #
 # This program is free software: you can redistribute it and/or modify
@@ -28,76 +31,67 @@ import sys
 from widgets_qt import QTLIB
 exec('from '+QTLIB+'.QtWidgets import QMainWindow,QApplication,QWidget,QGridLayout,QTabWidget,QPushButton')
 exec('from '+QTLIB+'.QtCore import QTimer')
-import argparse
+from params import *
 from pprint import pprint
 import rig_io.socket_io as socket_io
-from rig_io.ft_tables import bands
 import functools
 from rig_common import *
 from rig_control import *
 from rotor_control import *
 from keypad import *
 from watchdog import *
-from settings import *
+from fileio import read_csv_file
+from rig_io.presets import read_mem_yaesu
 
 ################################################################################
 
-# Structure to contain processing params
-class PARAMS:
-    def __init__(self):
-
-        # Process command line args
-        # Can add required=True to anything that is required
-        arg_proc = argparse.ArgumentParser()
-        arg_proc.add_argument("-rig", help="Connection Type",
-                              type=str,default=["ANY"],nargs='+',
-                              choices=CONNECTIONS+['NONE']+RIGS)
-        arg_proc.add_argument("-port", help="Rig connection Port",
-                              type=int,default=0)
-        arg_proc.add_argument("-rotor", help="Rotor connection Type",
-                      type=str,default="NONE",
-                      choices=['DIRECT','HAMLIB','NONE'])
-        arg_proc.add_argument("-port2", help="Rotor connection Port",
-                              type=int,default=0)
-        arg_proc.add_argument('-azel', action='store_true',
-                              help='Rotor is az-el (az-only is default)')
-        args = arg_proc.parse_args()
-
-        self.RIG_CONNECTION   = args.rig[0]
-        if len(args.rig)>=2:
-            self.RIG       = args.rig[1]
-        else:
-            self.RIG       = None
-        self.PORT             = args.port
-        self.ROTOR_CONNECTION = args.rotor
-        self.PORT2            = args.port2
-        if self.ROTOR_CONNECTION=='HAMLIB' and self.PORT2==0:
-            self.PORT2        = 4533
+# Function to read rig memory channels
+def read_rig_mem_channels(P):
+    if P.sock.rig_type2=='FTdx3000' or P.sock.rig_type2=='FT991a':
+        nchan=117
+        fname=P.sock.rig_type2+'_Mem_Chans.csv'
+    else:
+        print('Oooops - no ability to read mem channels for this rig')
+        return []
+    if P.MEM:
+        fp=open(fname,'w')
+        line='chan,tag,freq,mode,shift,CTCSS,PL\n'
+        fp.write(line)
         
-        #self.PANADAPTOR       = False
-        self.AZ_ONLY          = not args.azel
+        MEM_CHANS=[]
+        for chan in range(nchan):
+            if P.sock.rig_type2=='FTdx3000' or P.sock.rig_type2=='FT991a':
+                mem=read_mem_yaesu(P,chan)
+            print('\nchan=',chan,'\tmem=',mem)
+            if mem:
+                print('\tchan=',chan,mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+                MEM_CHANS.append(mem)
+                line=str(mem.chan)+','+mem.tag+','+str(mem.freq)+','+mem.mode+','+ \
+                    mem.shift+','+mem.ctcss+','+str(mem.tone)+'\n'
+                fp.write(line)
+            else:
+                print('Mem channel not programmed')
+                
+        fp.close()
 
-        # Read config file
-        #self.RCFILE=os.path.expanduser("~/.pyRigrc")
-        self.RCFILE=os.path.expanduser("~/.keyerrc")
-        self.SETTINGS=None
-        try:
-            with open(self.RCFILE) as json_data_file:
-                self.SETTINGS = json.load(json_data_file)
-        except:
-            print(self.RCFILE,' not found - need call!\n')
-            s=SETTINGS(None,self)
-            while not self.SETTINGS:
-                try:
-                    s.win.update()
-                except:
-                    pass
-                time.sleep(.01)
-            print('Settings:',self.SETTINGS)
+    else:
+        MEM_CHANS,hdr=read_csv_file(fname,DICT=True)
+        #print(hdr)
+        #print(MEM_CHANS,type(MEM_CHANS))
+                
+    print(' ')
+    for mem in MEM_CHANS:
+        if mem.tag=='':
+            #mem.tag=str(int(float(mem.freq)))+' '+mem.mode
+            #formatted_number = f"{number:,}"
+            n=int(float(mem.freq))
+            mem.tag=f"{n:,} - {mem.mode}"
 
-        #sys,exit(0)
+        print('chan=',mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+    #sys.exit(0)        
 
-        
+    return MEM_CHANS
+
 ################################################################################
 
 # The top-level GUI 
@@ -168,6 +162,9 @@ if __name__ == '__main__':
     else:
         print('Opened socket to:',P.sock.rig_type,P.sock.rig_type1,P.sock.rig_type2)
 
+    # Read rig memory channels
+    P.MEM_CHANS=read_rig_mem_channels(P)
+    
     # Open connection to rotor
     print('\n=============== Opening connection to rotor ....')
     P.sock2 = socket_io.open_rig_connection(P.ROTOR_CONNECTION,0,P.PORT2,0,'ROTOR')
@@ -179,7 +176,7 @@ if __name__ == '__main__':
     print('\n=============== Creating App ....')
     P.app     = QApplication(sys.argv)
     print('\n=============== Creating Monitor ....')
-    P.monitor = WatchDog(P,2000)
+    P.monitor = WatchDog(P,2000,VERBOSITY=0)
     print('\n=============== Creating Gui ....')
     P.gui     = pyRIG_GUI(P)
 

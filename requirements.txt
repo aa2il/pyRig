@@ -7,14 +7,17 @@
 #
 #     setenv PYTHONPATH $HOME/Python/libs
 
-#pyqt6
-pyqt6==6.7.1          # Need to specify this version on RPi
+pyqt6
+#pyqt6==6.7.1          # Need to specify this version on RPi
 #PySide6              # This seems to work but there was a bug that causes gui
                       # program to hang on final exit - HAS THIS BEEN ADDRESSED????!!!
+                      
 pyserial
 xlrd
 unidecode
 numpy
+scipy
+pandas
 pytz
 psutil
 pyhamtools
