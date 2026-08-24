@@ -47,8 +47,9 @@ class WatchDog:
             print('\nWatch Dog ...')    # ,end=' ')
 
         # Check if rig is available
-        ps = self.P.sock.power_switch(-1)
-        if ps!=1:
+        ps = self.P.sock.power_switch(-1,VERBOSITY=0)
+        print('WATCHDOG: ps=',ps)
+        if not ps:
             return
 
         # Read radio status

@@ -327,8 +327,8 @@ class RIG_CONTROL():
         if self.band:
             self.band_buttons[self.band].setChecked(True)
 
-        self.mode,bw = self.sock.get_mode()
-        print('RIG_STATUS: mode=',self.mode)
+        self.mode,bw = self.sock.get_mode(VERBOSITY=1)
+        print('RIG_STATUS: mode=',self.mode,'\tbw=',bw)
         if self.mode in ['PSK-U','PKT-U','PKTUSB','DATA-U']:
             self.mode='RTTY'
         if self.mode=='CWR':
@@ -358,6 +358,10 @@ class RIG_CONTROL():
         self.mon_slider.setValue(p)
         self.mon_txt.setText( "{0:,d}".format(p) )
 
+        p = self.P.sock.squelch_level(-1,VERBOSITY=1)
+        self.squelch_slider.setValue(p)
+        self.squelch_txt.setText( "{0:,d}".format(p) )
+
         self.ContestMode=False
         
     # Callback for Monitor Button
@@ -379,27 +383,44 @@ class RIG_CONTROL():
         SetFilter(self)
     
     # Callback for tx power slider
-    def powerCB(self):
-        p = self.pwr_slider.value()
-        set_tx_pwr(self,p)
+    def powerCB(self,iopt=None):
+        if iopt<0:
+            p=self.P.sock.get_power()
+            self.pwr_slider.setValue(p)
+        else:
+            p = self.pwr_slider.value()
+            #set_tx_pwr(self,p)
+            self.P.sock.set_power(p,99)
         self.pwr_txt.setText( "{0:,d} W".format(p) )
         
     # Callback for mic gain slider
-    def gainCB(self):
-        p = self.mic_slider.value()
-        set_mic_gain(self,p)
-        self.mic_txt.setText( "{0:,d}".format(p) )
+    def gainCB(self,iopt=None):
+        if iopt==-1:
+            gain = self.P.sock.mic_setting(None,0)
+            self.mic_slider.setValue(gain)
+        else:
+            gain = self.mic_slider.value()
+            set_mic_gain(self,gain)
+        self.mic_txt.setText( "{0:,d}".format(gain) )
         
     # Callback for squelch slider
-    def squelchCB(self):
-        lvl = self.squelch_slider.value()
-        set_squelch_level(self,lvl)
+    def squelchCB(self,iopt=None):
+        if iopt<0:
+            lvl = self.P.sock.squelch_level(-1)
+            self.squelch_slider.setValue(lvl)
+        else:
+            lvl = self.squelch_slider.value()
+            self.P.sock.squelch_level(lvl)
         self.squelch_txt.setText( "{0:,d}".format(lvl) )
         
     # Callback for monitor level slider
-    def monitorCB(self):
-        p = self.mon_slider.value()
-        set_mon_level(self,p)
+    def monitorCB(self,iopt=None):
+        if iopt<0:
+            p = read_monitor_level(self)
+            self.mon_slider.setValue(p)
+        else:
+            p = self.mon_slider.value()
+            set_mon_level(self,p)
         self.mon_txt.setText( "{0:,d}".format(p) )
         
         

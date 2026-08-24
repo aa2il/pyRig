@@ -27,7 +27,7 @@
 #
 ############################################################################
 
-import sys
+import sys,os
 from widgets_qt import QTLIB
 exec('from '+QTLIB+'.QtWidgets import QMainWindow,QApplication,QWidget,QGridLayout,QTabWidget,QPushButton')
 exec('from '+QTLIB+'.QtCore import QTimer')
@@ -41,36 +41,47 @@ from rotor_control import *
 from keypad import *
 from watchdog import *
 from fileio import read_csv_file
-from rig_io.presets import read_mem_yaesu
+from rig_io.presets import read_mem_yaesu,read_mem_icom,read_mem_chan_icom
 
 ################################################################################
 
 # Function to read rig memory channels
 def read_rig_mem_channels(P):
-    if P.sock.rig_type2=='FTdx3000' or P.sock.rig_type2=='FT991a':
+
+    if P.sock.rig_type2 in ['FTdx3000','FT991a']:
         nchan=117
-        fname=P.sock.rig_type2+'_Mem_Chans.csv'
+        BANDS=['6m']
+    elif P.sock.rig_type2 in ['IC9700']:
+        nchan=99
+        BANDS=['2m','70cm','23cm']
+        #BANDS=['2m']
     else:
         print('Oooops - no ability to read mem channels for this rig')
         return []
-    if P.MEM:
+    
+    fname=P.sock.rig_type2+'_Mem_Chans.csv'
+    if P.MEM or not os.path.exists(fname):
         fp=open(fname,'w')
-        line='chan,tag,freq,mode,shift,CTCSS,PL\n'
+        line='chan,tag,band,freq,mode,shift,CTCSS,PL\n'
         fp.write(line)
         
         MEM_CHANS=[]
-        for chan in range(nchan):
-            if P.sock.rig_type2=='FTdx3000' or P.sock.rig_type2=='FT991a':
-                mem=read_mem_yaesu(P,chan)
-            print('\nchan=',chan,'\tmem=',mem)
-            if mem:
-                print('\tchan=',chan,mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
-                MEM_CHANS.append(mem)
-                line=str(mem.chan)+','+mem.tag+','+str(mem.freq)+','+mem.mode+','+ \
-                    mem.shift+','+mem.ctcss+','+str(mem.tone)+'\n'
-                fp.write(line)
-            else:
-                print('Mem channel not programmed')
+        for band in BANDS:
+            for chan in range(nchan):
+                if P.sock.rig_type2 in ['FTdx3000','FT991a']:
+                    mem=read_mem_yaesu(P,chan,VERBOSITY=0)
+                elif P.sock.rig_type2 in ['IC9700']:
+                    mem=read_mem_chan_icom(P,chan,band,VERBOSITY=0)
+                print('\nchan=',chan,'\tmem=',mem)
+                if mem:
+                    print('\tchan=',chan,mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+                    MEM_CHANS.append(mem)
+                    line=str(mem.chan)+','+str(mem.tag)+','+ \
+                        str(mem.band)+','+str(mem.freq)+','+str(mem.mode)+','+ \
+                        str(mem.shift)+','+str(mem.ctcss)+','+str(mem.tone)+'\n'
+                    fp.write(line)
+                else:
+                    print('Mem channel not programmed')
                 
         fp.close()
 
@@ -80,6 +91,7 @@ def read_rig_mem_channels(P):
         #print(MEM_CHANS,type(MEM_CHANS))
                 
     print(' ')
+    nchan=0
     for mem in MEM_CHANS:
         if mem.tag=='':
             #mem.tag=str(int(float(mem.freq)))+' '+mem.mode
@@ -87,7 +99,8 @@ def read_rig_mem_channels(P):
             n=int(float(mem.freq))
             mem.tag=f"{n:,} - {mem.mode}"
 
-        print('chan=',mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+        print(nchan,':\tchan=',mem.chan,'\ttag=',mem.tag,'\tband=',mem.band,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+        nchan+=1
     #sys.exit(0)        
 
     return MEM_CHANS

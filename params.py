@@ -43,6 +43,8 @@ class PARAMS:
                       choices=['DIRECT','HAMLIB','NONE'])
         arg_proc.add_argument("-port2", help="Rotor connection Port",
                               type=int,default=0)
+        arg_proc.add_argument('-rear', action='store_true',
+                              help='Audio input is via rear USB')
         arg_proc.add_argument('-mem', action='store_true',
                               help='Refresh mem channel database for this rig')
         arg_proc.add_argument('-azel', action='store_true',
@@ -55,13 +57,14 @@ class PARAMS:
         else:
             self.RIG       = None
         self.MEM              = args.mem
+        self.REAR             = args.rear
         self.PORT             = args.port
         self.ROTOR_CONNECTION = args.rotor
         self.PORT2            = args.port2
         if self.ROTOR_CONNECTION=='HAMLIB' and self.PORT2==0:
             self.PORT2        = 4533
         
-        self.PANADAPTOR       = False
+        #self.PANADAPTOR       = False
         self.AZ_ONLY          = not args.azel
 
         # Read config file
