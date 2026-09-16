@@ -113,6 +113,8 @@ class RIG_COMMON():
             self.grid.addWidget(lb,row,col)
             self.memchan = QComboBox()
             self.memchan.addItems(self.memchans)
+            self.memchan.setPlaceholderText("Choose Mem Channel ...")
+            self.memchan.setCurrentIndex(-1)
             self.memchan.currentIndexChanged.connect(self.setMemChan)
             self.grid.addWidget(self.memchan,row,col+1)
 
@@ -203,7 +205,7 @@ class RIG_COMMON():
         self.grid.addWidget(self.smeter_txt,row,col+4)
 
         # Add Power meter
-        if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
+        if self.P.sock.rig_type2 in ['FTdx3000','FT991a','IC9700']:
             row+=1
             lb=QLabel("Power:")
             self.grid.addWidget(lb,row,col)
@@ -264,7 +266,7 @@ class RIG_COMMON():
         # Buttons to select audio port
         row+=1
         col=0
-        if self.P.sock.rig_type2 in ['FTdx3000','FT991a']:
+        if self.P.sock.rig_type2 in ['FTdx3000','FT991a','IC9700']:
             self.btn_group=QButtonGroup() 
             self.btns={}
             for src in ['Front','Rear']:
@@ -394,12 +396,7 @@ class RIG_COMMON():
             sleep(5)
             
             if self.P.POWERED_UP:
-                # Init rig controls
                 self.P.gui.rig_ctrl.rig_status()
-                #self.P.gui.rig_ctrl.powerCB(-1)
-                #self.P.gui.rig_ctrl.gainCB(-1)
-                #self.P.gui.rig_ctrl.monitorCB(-1)
-                #self.P.gui.rig_ctrl.squelchCB(-1)
             
         ps = self.P.sock.power_switch(-1)
         self.pwr_switch.setChecked( ps )
@@ -475,7 +472,7 @@ class RIG_COMMON():
             padding: 4px; \
             }')
             self.qro_qrp_btn.setText('QRO')
-        self.P.sock.set_power(p)
+        self.P.sock.tx_power(p,VERBOSITY=0)
 
     # Callback to toggle antenna tuner
     def toggle_tuner(self):
@@ -503,20 +500,17 @@ class RIG_COMMON():
                 b=self.btns[src]
                 if b.isChecked():
                     break
-        print('FRONT_REAR: btn=',b.text())
+        print('\tbtn=',b.text())
         if b.isChecked():
             print( b.text()+" is checked" )
-            m=self.P.sock.mode
-            if m=='AMN':
-                m='AM'
             if b.text()=='Front':
                 src=0
                 prt=0
             else:
                 src=1
                 prt=1
-            print('\tm=',m,'\tsrc=',src,'\tprt=',prt)
-            self.P.sock.mic_setting(m,1,src=src,prt=prt,VERBOSITY=1)
+            print('\tsrc=',src,'\tprt=',prt)
+            self.P.sock.mic_settings(gain=None,src=src,prt=prt,VERBOSITY=1)
 
     # Function to update rig freq
     def setRigFreq(self,f):
@@ -525,35 +519,51 @@ class RIG_COMMON():
 
     # Function to set memory channel
     def setMemChan(self,idx):
-        print('setMemChan: idx=',idx)
-        #lab=self.memchans[idx]
-        #ch=int( lab.split('-')[0] )
+        print('\n&&&&&&&&&&&&&&&&&&&&&&&&&&&&& setMemChan: idx=',idx)
+        sock = self.P.sock
+        
         mem=self.P.MEM_CHANS[idx]
         ch=mem.chan
         tag=mem.tag
         band=mem.band
+        mode=mem.mode
         freq=float(mem.freq)
-        print('\tmem=',mem,'\tband=',band,'\tfreq=',freq)
+        print('\tmem=',mem,'\tband=',band,'\tfreq=',freq,'\tmode=',mode)
         print('\ttag=',tag,'\tch=',ch)
-        self.P.sock.set_mem_chan(ch,freq,VERBOSITY=1)
+        sock.set_mem_chan(ch,freq,VERBOSITY=1)
+
+        """
+        sleep(1)
+        freq9 = 1e-6*sock.get_freq() 
+        mode9 = sock.get_mode()
+        print('\tfreq9=',freq9,'\tmode9=',mode9)
+        """
+        
+        # Try this but might have to force the issue???
+        self.setRigMode(-1)
+        print(' ')
 
     # Function to update rig band
     def setRigBand(self,idx):
-        print('setRigBand: %d %s' % (idx,self.bands[idx]))
+        print('SET RIG BAND: idx=%d band=%s' % (idx,self.bands[idx]))
         if idx==-1:
             # Set combo box from rig mode
             print('band=',self.P.sock.band)
             if self.P.POWERED_UP:
-                idx=self.bands.index(self.P.sock.band)
-                self.band.setCurrentIndex(idx)
+                try:
+                    idx=self.bands.index(self.P.sock.band)
+                    self.band.setCurrentIndex(idx)
+                except:
+                    print('SET RIG BAND - Unable to set rig band?!')
         else:
             # Set rig from combo box selection
             if self.P.sock.band!=self.bands[idx]:
                 self.P.sock.set_band(self.bands[idx])
 
     # Function to update rig mode
-    def setRigMode(self,idx):
-        print('\n--------- setRigMode: %d %s' % (idx,self.modes[idx]))
+    def setRigMode(self,idx,VERBOSITY=0):
+        if VERBOSITY>0:
+            print('\n--------- setRigMode: idx=',idx,'\tlut=',self.modes[idx])
         if idx==-1:
             # Set combo box from rig mode
             mode1=self.P.sock.mode
@@ -569,7 +579,8 @@ class RIG_COMMON():
                 mode='FM'
             else:
                 mode=mode1
-            print('\tmode1=',mode1,'\tmode=',mode,'\tmodes=',self.modes)
+            if VERBOSITY>0:
+                print('\tmode1=',mode1,'\tmode=',mode,'\tmodes=',self.modes)
             if mode in self.modes:
                 idx=self.modes.index(mode)
                 self.mode.setCurrentIndex(idx)
@@ -602,7 +613,7 @@ class RIG_COMMON():
     def setRigFilter(self,ifilt,idx=0):
         #VERBOSITY=1
         if VERBOSITY>0:
-            print('\nsetRigFilter: %d %d' % (ifilt,idx))
+            print('\nSET RIG FILTER: ifilt=%d idx=%d' % (ifilt,idx))
         if ifilt==-1:
 
             self.change_filters()
@@ -644,8 +655,8 @@ class RIG_COMMON():
                     
     # Function to handle PTT
     def ptt(self):
-        print('PTT:')
-        self.P.sock.ptt(self.ptt_btn.isChecked())
+        print('PTT:',self.ptt_btn.isChecked())
+        self.P.sock.ptt(self.ptt_btn.isChecked(),VERBOSITY=0)
 
     # Function to handle DTR
     def dtr(self):
@@ -655,9 +666,10 @@ class RIG_COMMON():
     # Callback for tx power slider
     def setRigPower(self):
         p = self.pwr_slider.value()
+        print('SET RIG POWER: p=',p)
         if p==0:
-            p=self.P.sock.get_power()
-        self.P.sock.set_power(p)
+            p=self.P.sock.tx_power(-1)
+        self.P.sock.tx_power(p)
         self.pwr_txt.setText( "{0:,d} W".format(p) )
 
 ################################################################################
@@ -727,7 +739,7 @@ class RIG_VFOS():
         if iopt==-1 or mode==None:
             
             # Set spin box according to rig
-            mode,bw = self.P.sock.get_mode(VFO=vfo,VERBOSITY=1)
+            mode,bw = self.P.sock.get_mode(VFO=vfo,VERBOSITY=0)
             if mode in ['RTTY','DATA-U','PSK-U']:
                 mode='PKTUSB'
             print('\tmode=',mode)

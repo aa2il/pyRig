@@ -1,0 +1,53 @@
+chan,tag,band,freq,mode,shift,CTCSS,PL
+1,2m Call SSB     ,2m,144200.0,USB,None,None,None
+2,2m Call FM      ,2m,146520.0,FM,None,None,None
+3,ROARS 1         ,2m,145300.0,FM,None,None,None
+4,ROARS SIMPLEX   ,2m,145710.0,FM,None,None,None
+5,PARC 3          ,2m,147130.0,FM,None,None,None
+6,ARES            ,2m,147480.0,FM,None,None,None
+7,ECRA 1          ,2m,147030.0,FM,None,None,None
+8,ECRA 9          ,2m,147240.0,FM,None,None,None
+9,PARC 1          ,2m,146730.0,FM,None,None,None
+10,PARC 2          ,2m,147075.0,FM,None,None,None
+11,CORA 1          ,2m,145180.0,FM,None,None,None
+12,ESC 1           ,2m,146880.0,FM,None,None,None
+13,SANDRA 4        ,2m,147150.0,FM,None,None,None
+14,SANDRA 7        ,2m,145280.0,FM,None,None,None
+15,SANDRA 8        ,2m,146265.0,FM,None,None,None
+16,FALLBROOK 1     ,2m,146175.0,FM,None,None,None
+17,ISS             ,2m,145800.0,FM,None,None,None
+18,Valley Ctr      ,2m,146235.0,FM,None,None,None
+20,2m CW-1         ,2m,144100.0,CW,None,None,None
+21,2m SSB-1        ,2m,144200.0,USB,None,None,None
+22,2m SSB-2        ,2m,144180.0,USB,None,None,None
+23,2m SSB-3        ,2m,144220.0,USB,None,None,None
+24,2m SSB-4        ,2m,144250.0,USB,None,None,None
+25,2m FM Call      ,2m,146520.0,FM,None,None,None
+26,2m FM-2         ,2m,146535.0,FM,None,None,None
+27,2m FM-3         ,2m,146550.0,FM,None,None,None
+28,2m FM-4         ,2m,146565.0,FM,None,None,None
+29,2m FM-5         ,2m,146580.0,FM,None,None,None
+30,2m FM-6         ,2m,146505.0,FM,None,None,None
+31,2m FT8          ,2m,144175.0,RTTY,None,None,None
+1,70cm Call SSB   ,70cm,432100.0,USB,None,None,None
+2,70cm Call FM    ,70cm,446000.0,FM,None,None,None
+3,ROARS 2         ,70cm,445760.0,FM,None,None,None
+4,PARC 4          ,70cm,447000.0,FM,None,None,None
+5,ESC 3           ,70cm,449240.0,FM,None,None,None
+6,SANDRA 3        ,70cm,449500.0,FM,None,None,None
+7,SANDRA 6        ,70cm,449200.0,FM,None,None,None
+8,FALLBROOK 2     ,70cm,445600.0,FM,None,None,None
+10,Mt Otay         ,70cm,449440.0,FM,None,None,None
+20,70cm SSB        ,70cm,432100.0,USB,None,None,None
+21,70cm FM         ,70cm,446000.0,FM,None,None,None
+22,70cm FT8        ,70cm,432065.0,RTTY,None,None,None
+1,SSB Call        ,23cm,1296000.0,USB,None,None,None
+2,FM Call         ,23cm,1294500.0,FM,None,None,None
+3,Woodson         ,23cm,1284650.0,FM,None,None,None
+4,Otay            ,23cm,1282300.0,FM,None,None,None
+5,Clemente        ,23cm,1282775.0,FM,None,None,None
+6,Santiago Pk     ,23cm,1287650.0,FM,None,None,None
+7,Signal Pk       ,23cm,1287700.0,FM,None,None,None
+8,Signal Hill     ,23cm,1286300.0,FM,None,None,None
+9,Orange          ,23cm,1283150.0,FM,None,None,None
+10,Holly weird     ,23cm,1286750.0,FM,None,None,None

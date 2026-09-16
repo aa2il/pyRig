@@ -48,13 +48,19 @@ class WatchDog:
 
         # Check if rig is available
         ps = self.P.sock.power_switch(-1,VERBOSITY=0)
-        print('WATCHDOG: ps=',ps)
+        if self.VERBOSITY>0:
+            print('WATCHDOG: ps=',ps)
         if not ps:
             return
 
         # Read radio status
         #if P.sock.connection!='NONE':
-        socket_io.read_radio_status(sock)
+        try:
+            socket_io.read_radio_status(sock)
+        except:
+            print('*** WATCHDOG: ERROR READING RADIO STATUS - Giving up for now ***')
+            return
+            
         if self.VERBOSITY>0:
             print(sock.freq, sock.band, sock.mode, sock.wpm,sock.filt)
 
@@ -107,8 +113,8 @@ class WatchDog:
         if sock.mode!=m:
             gui.setRigMode(-1)
 
-        # Check filters - This was False/True
-        if self.P.sock.rig_type2=='FT991a' and True:
+        # Check filters
+        if self.P.sock.rig_type2=='FT991a':
             filt1=gui.filt1.currentText()
             if self.VERBOSITY>=2:
                 print('Filts:',filt1,sock.filt)
@@ -117,7 +123,7 @@ class WatchDog:
                     gui.setRigFilter(-1)
                 except:
                     pass
-        if sock.rig_type=='Kenwood' or False:
+        if sock.rig_type=='Kenwood':
             filt1=gui.filt1.currentText()
             filt2=gui.filt2.currentText()
             #print('Filts:',[filt1,filt2],self.sock.filt)
@@ -126,12 +132,12 @@ class WatchDog:
                     gui.setRigFilter(-1)
                 except:
                     pass
-                
+
         # *** read_meter is now scaled to return S-units - see direct_io.py ***
         
         # Read S-meter - From newcat.c in hamlib4 for the ft991:
         # value of 0.448 determined by data from W6HN - seems to be pretty linear
-        # SMeter, rig answer, fullscale, Rel. Intensity
+        # S-Meter, rig answer, fullscale, Rel. Intensity
         # S0       SM0000 0                -54 dB
         # S2       SM0026 10
         # S4       SM0051 20
@@ -164,41 +170,19 @@ class WatchDog:
         gui.smeter_txt.setText( txt )
 
         # Read power
-        # Scale on rig runs from 0-150W but isn't linear - appears to be logarithmic below 50W
-        # Measurements on ft991a:
-        # 5W   =  7 dBW -->  38
-        # 10W  = 10 dBW -->  59
-        # 20W  = 13 dBW -->  86
-        # 50W  = 17 dBW --> 149
-        # 100W = 20 dBW --> 207
-        # 150W = 21.76 dBW
-
-        # Still needs some refinement
-        if self.P.sock.rig_type2=='FTdx3000' or self.P.sock.rig_type2=='FT991a':
-            s=sock.read_meter('Power',VERBOSITY=self.VERBOSITY) 
-            if s>150:
-                #watts = s*150./255.
-                watts = s*100./208.
-                dbw   = -1
-            else:
-                dbw = s*17./150.
-                watts = pow(10.,0.1*dbw)
-                #if watts<2:
-                #    watts=0
+        if self.P.sock.rig_type2  in ['FTdx3000','FT991a','IC9700']:
+            s=sock.read_meter('Power',VERBOSITY=self.VERBOSITY)
+            #print('WATCHDOG Power: s=',s)
             if self.VERBOSITY>=2:
-                print('Power: s=',s,'\tWatts=',watts,'\tdBW=',dbw)
-            gui.pwr.setValue(int(s))
-            txt="{:.1f}W".format(watts)
+                print('Power: s=',s,' Watts')
+            gui.pwr.setValue(round(s))
+            txt="{:.1f}W".format(round(s))
             gui.pwr_txt.setText( txt )
             
-        # Read SWR - This causes a BEEP on the ts850 - bx RM1 command
-        # Measuremets:
-        # 1.1 --> 13
-        # 3   --> 128
-        s=sock.read_meter('SWR',VERBOSITY=self.VERBOSITY) 
-        swr=s*2./128. + 1
+        # Read SWR
+        swr=sock.read_meter('SWR',VERBOSITY=self.VERBOSITY) 
         if self.VERBOSITY>=2:
-            print('swr: s=',s,'\tswr=',swr)
+            print('WATCHDOG SWR: swr=',swr)
         gui.swr.setValue(int(s))
         txt="{:.1f}".format(swr)
         gui.swr_txt.setText( txt )
@@ -209,33 +193,40 @@ class WatchDog:
         else:
             gui.swr_txt.setStyleSheet("color: rgb(200,200, 0);")
             
-        if sock.rig_type=='Kenwood':
-            return
+        #if sock.rig_type=='Kenwood':
+        #    return
         
         # Read COMP
         s=sock.read_meter('Comp',VERBOSITY=self.VERBOSITY) 
+        #print('WATCHDOG Comp: s=',s)
         if self.VERBOSITY>=2:
             print('comp=',s)
         gui.comp.setValue(int(s))
             
         # Read ALC - no markings so use S-meter markings.
-        # We're worried about anything above S9 which is about 60 for alc
-        s=sock.read_meter('ALC',VERBOSITY=self.VERBOSITY) 
-        alc=s/60.
+        # We're worried about anything above S9 (both FT & IC)
+        # This is about 60 for Yaesu, not sure yet for IC9700
+        alc=sock.read_meter('ALC',VERBOSITY=self.VERBOSITY) 
         if self.VERBOSITY>=2:
-            print('alc: s=',s,'\talc=',alc)
-        gui.alc.setValue(int(s))
+            print('\talc=',alc)
+        gui.alc.setValue(int(alc))
         txt="{:.1f}".format(alc)
         gui.alc_txt.setText( txt )
-        if alc>1:
+        if alc>60:
             gui.alc_txt.setStyleSheet("color: rgb(255, 0, 0);")
-        elif alc<.25:
+        elif alc<15:
             gui.alc_txt.setStyleSheet("color: rgb(0,255, 0);")
         else:
             gui.alc_txt.setStyleSheet("color: rgb(200,200, 0);")
             #QPalette p = gui.alc.palette();
             #p.setColor(QPalette::Highlight, Qt::red);
             #gui.alc.setPalette(p);
+
+        # Update rig status 
+        self.P.gui.rig_ctrl.rig_status(VERBOSITY=0)
+            
+        #print('WATCHDOG - Bailing!')
+        #return
 
         # Read rotor position
         if sock2.connection!='NONE':
@@ -251,3 +242,5 @@ class WatchDog:
                 gui2.azlcd1.set(pos[0])
                 gui2.ellcd1.set(pos[1])
                 gui2.nominalBearing()
+
+                

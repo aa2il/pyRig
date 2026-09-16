@@ -25,8 +25,8 @@ from widgets_qt import QTLIB
 exec('from '+QTLIB+'.QtWidgets import QWidget,QGridLayout,QButtonGroup,QLabel,QRadioButton,QSlider,QLineEdit,QPushButton')
 exec('from '+QTLIB+'.QtCore import Qt')
 
-from rig_io.ft_tables import ALL_BANDS
-from rig_io.socket_io import *
+from rig_io.ft_tables import ALL_BANDS,FTDX_MODES2
+#from rig_io.socket_io import *
 from utilities import freq2band
 
 ################################################################################
@@ -165,9 +165,11 @@ class RIG_CONTROL():
         self.mon_btn.clicked.connect(self.ToggleMonitor)
         grid.addWidget(self.mon_btn,row,col)
         
-        gain=self.P.sock.get_monitor_gain()
-        self.P.sock.set_monitor_gain(gain)
-        self.MonitorOn = True
+        # Not sure what this is all about?!
+        if self.P.POWERED_UP:
+            gain=self.P.sock.monitor_level(-1)
+            self.P.sock.monitor_level(gain)
+            self.MonitorOn = True
 
         # Slider to adjust squelch
         row += 1
@@ -289,7 +291,10 @@ class RIG_CONTROL():
                 self.band = b
                 self.band_buttons[self.band].setChecked(True)
             else:
-                self.rig_status()
+                try:
+                    self.rig_status()
+                except:
+                    print('BANDCB - Error in rig_status - giving up')
 
     # Callback for band selection radio buttons group
     def modeCB(self):
@@ -308,13 +313,15 @@ class RIG_CONTROL():
             self.ant = a
         
     # Function to read rig status and update control buttons accordingly
-    def rig_status(self):
+    def rig_status(self,VERBOSITY=0):
         ps=self.sock.power_switch(-1)
-        print('RIG_STATUS: ps=',ps)
+        if VERBOSITY>0:
+            print('RIG_STATUS: ps=',ps)
         if ps==0:
             return
 
-        print('RIG_STATUS: band=',self.sock.band)
+        if VERBOSITY>0:
+            print('RIG_STATUS: band=',self.sock.band)
         if 0:
             b=self.sock.get_band(self.sock.freq * 1e-6)
             print('\tb=',b,self.sock.freq)
@@ -327,8 +334,9 @@ class RIG_CONTROL():
         if self.band:
             self.band_buttons[self.band].setChecked(True)
 
-        self.mode,bw = self.sock.get_mode(VERBOSITY=1)
-        print('RIG_STATUS: mode=',self.mode,'\tbw=',bw)
+        self.mode,bw = self.sock.get_mode(VERBOSITY=0)
+        if VERBOSITY>0:
+            print('RIG_STATUS: mode=',self.mode,'\tbw=',bw)
         if self.mode in ['PSK-U','PKT-U','PKTUSB','DATA-U']:
             self.mode='RTTY'
         if self.mode=='CWR':
@@ -342,26 +350,41 @@ class RIG_CONTROL():
         self.mode_buttons[self.mode].setChecked(True)
 
         self.ant = 'Ant'+ str( self.sock.get_ant() )
-        #print( self.ant_buttons.keys() )
         if self.P.sock.rig_type2=='FTdx3000':
             self.ant_buttons[self.ant].setChecked(True)
+        if VERBOSITY>0:
+            print('RIG_STATUS: ant=',self.ant)
 
-        p = read_tx_pwr(self)
+        #print('\n+++++++++ RIG_STATUS: Reading tx power ...')
+        p = self.P.sock.tx_power(-1,VERBOSITY=0)
+        #print('\t... setting slider to',p)
         self.pwr_slider.setValue(p)
         self.pwr_txt.setText( "{0:,d} W".format(p) )
+        if VERBOSITY>0:
+            print('RIG_STATUS: tx pwr=',p)
         
-        p = read_mic_gain(self)
-        self.mic_slider.setValue(p)
-        self.mic_txt.setText( "{0:,d}".format(p) )
-        
-        p = read_monitor_level(self)
-        self.mon_slider.setValue(p)
-        self.mon_txt.setText( "{0:,d}".format(p) )
-
-        p = self.P.sock.squelch_level(-1,VERBOSITY=1)
+        p = self.P.sock.squelch_level(-1,VERBOSITY=0)
         self.squelch_slider.setValue(p)
         self.squelch_txt.setText( "{0:,d}".format(p) )
+        if VERBOSITY>0:
+            print('RIG_STATUS: squelch=',p)
 
+        p = self.P.sock.monitor_level(-1,VERBOSITY=0)
+        self.mon_slider.setValue(p)
+        self.mon_txt.setText( "{0:,d}".format(p) )
+        if VERBOSITY>0:
+            print('RIG_STATUS: monitor=',p)
+
+        #print('RIG STATUS - Bailing!')
+        #return
+
+        p = self.P.sock.mic_settings(-1,VERBOSITY=0)
+        if VERBOSITY>0:
+            print('RIG_STATUS: mic=',p)
+        if p!=None:
+            self.mic_slider.setValue(p)
+            self.mic_txt.setText( "{0:,d}".format(p) )
+        
         self.ContestMode=False
         
     # Callback for Monitor Button
@@ -369,11 +392,11 @@ class RIG_CONTROL():
         self.MonitorOn = not self.MonitorOn
         print("Toggle Monitor e=",self.MonitorOn)
         if self.MonitorOn:
-            gain=self.P.sock.get_monitor_gain()
-            self.P.sock.set_monitor_gain(gain)
+            gain=self.P.sock.monitor_level(-1)
+            self.P.sock.monitor_level(gain)
             self.mon_btn.setText('Turn Monitor OFF')
         else:
-            self.P.sock.set_monitor_gain(-1)
+            self.P.sock.monitor_level(0)
             self.mon_btn.setText('Turn Monitor ON')
     
     # Callback for Contest Mode
@@ -384,13 +407,15 @@ class RIG_CONTROL():
     
     # Callback for tx power slider
     def powerCB(self,iopt=None):
+        #print("=========== powerCB: iopt=",iopt)
         if iopt<0:
-            p=self.P.sock.get_power()
+            p=self.P.sock.tx_power(-1,VERBOSITY=1)
             self.pwr_slider.setValue(p)
+            #print('\tslider set=',p)
         else:
             p = self.pwr_slider.value()
-            #set_tx_pwr(self,p)
-            self.P.sock.set_power(p,99)
+            #print('\tslider read=',p)
+            self.P.sock.tx_power(p,99,VERBOSITY=1)
         self.pwr_txt.setText( "{0:,d} W".format(p) )
         
     # Callback for mic gain slider
@@ -400,27 +425,30 @@ class RIG_CONTROL():
             self.mic_slider.setValue(gain)
         else:
             gain = self.mic_slider.value()
-            set_mic_gain(self,gain)
+            self.P.sock.mic_settings(gain,VERBOSITY=0)
         self.mic_txt.setText( "{0:,d}".format(gain) )
         
     # Callback for squelch slider
     def squelchCB(self,iopt=None):
+        print('SQUELCHCB: iopt=',iopt)
         if iopt<0:
-            lvl = self.P.sock.squelch_level(-1)
+            print('SQUELCHCB: iopt=',iopt,'\tReading ...')
+            lvl = self.P.sock.squelch_level(-1,VERBOSITY=1)
             self.squelch_slider.setValue(lvl)
         else:
             lvl = self.squelch_slider.value()
-            self.P.sock.squelch_level(lvl)
+            print('SQUELCHCB: iopt=',iopt,'\tSetting ...',lvl)
+            self.P.sock.squelch_level(lvl,VERBOSITY=0)
         self.squelch_txt.setText( "{0:,d}".format(lvl) )
         
     # Callback for monitor level slider
     def monitorCB(self,iopt=None):
         if iopt<0:
-            p = read_monitor_level(self)
-            self.mon_slider.setValue(p)
+            lvl = self.P.sock.monitor_gain(-1,VERBOSITY=1)
+            self.mon_slider.setValue(lvl)
         else:
-            p = self.mon_slider.value()
-            set_mon_level(self,p)
-        self.mon_txt.setText( "{0:,d}".format(p) )
+            lvl = self.mon_slider.value()
+            self.P.sock.monitor_level(lvl,VERBOSITY=0)
+        self.mon_txt.setText( "{0:,d}".format(lvl) )
         
         

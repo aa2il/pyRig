@@ -1,0 +1,36 @@
+#! /usr/bin/tcsh
+
+cls
+
+mumble &
+pavucontrol &
+
+PCM2903B seems to be the FT991a
+PCM2901  seems to be the IC9700
+
+~/Python/findRig> ./findRig.py -SWITCH 0 or 1
+
+
+
+pyRig.py -rig DIRECT FT991a -rear
+
+# This works even with rig off
+pkill rigctld
+start_hamlib FT991a
+pyRig.py -rig HAMLIB FT991a
+
+# This needs rig to be on to establish rigctl link -??????
+pkill rigctld
+start_hamlib IC9700
+pyRig.py -rig HAMLIB IC9700
+
+
+
+
+Do front-rear work with hamlib?
+Need to get alc level working so can monitor ft8 power level
+2m ft8 is hosed
+
+
+
+

@@ -42,6 +42,7 @@ from keypad import *
 from watchdog import *
 from fileio import read_csv_file
 from rig_io.presets import read_mem_yaesu,read_mem_icom,read_mem_chan_icom
+from utilities import freq2band
 
 ################################################################################
 
@@ -74,7 +75,10 @@ def read_rig_mem_channels(P):
                     mem=read_mem_chan_icom(P,chan,band,VERBOSITY=0)
                 print('\nchan=',chan,'\tmem=',mem)
                 if mem:
-                    print('\tchan=',chan,mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,'\tmode=',mem.mode)
+                    if mem.band==None:
+                        mem.band=freq2band(.001*mem.freq)
+                    print('\tchan=',chan,mem.chan,'\ttag=',mem.tag,'\tfreq=',mem.freq,
+                          '\tband=',mem.band,'\tmode=',mem.mode)
                     MEM_CHANS.append(mem)
                     line=str(mem.chan)+','+str(mem.tag)+','+ \
                         str(mem.band)+','+str(mem.freq)+','+str(mem.mode)+','+ \
@@ -84,6 +88,7 @@ def read_rig_mem_channels(P):
                     print('Mem channel not programmed')
                 
         fp.close()
+        #sys,exit(0)
 
     else:
         MEM_CHANS,hdr=read_csv_file(fname,DICT=True)
