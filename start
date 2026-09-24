@@ -10,7 +10,15 @@ PCM2901  seems to be the IC9700
 
 ~/Python/findRig> ./findRig.py -SWITCH 0 or 1
 
+# Cant seem to get hamlaib started when IC9700 is powered off
+# Use DIRECT connection to turn it on
+# If wwe start hamlib, it seems to be trying to communicate with rig so
+#    kill hamlib daemon first
+pkill rigctl
+~/Python/findRig/findRig.py -rig DIRECT IC9700 -SWITCH 1
 
+# This doesnt work
+~/hamlib-4.7.2/tests/rigctl -v -m 3081 -s 38400 -r /dev/ttyUSB0 \get_powerstat
 
 pyRig.py -rig DIRECT FT991a -rear
 

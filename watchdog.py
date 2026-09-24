@@ -76,7 +76,9 @@ class WatchDog:
 
         # Check Split
         if gui.split:
-            splt = self.P.sock.split_mode(-1)
+            if self.VERBOSITY>0:
+                print('WATCHDOG: Checking split ...')
+            splt = self.P.sock.split_mode(-1,VERBOSITY=self.VERBOSITY)
             if splt:
                 gui.split.setChecked( True )
 
@@ -197,24 +199,26 @@ class WatchDog:
         #    return
         
         # Read COMP
-        s=sock.read_meter('Comp',VERBOSITY=self.VERBOSITY) 
-        #print('WATCHDOG Comp: s=',s)
-        if self.VERBOSITY>=2:
-            print('comp=',s)
-        gui.comp.setValue(int(s))
+        comp=sock.read_meter('Comp',VERBOSITY=self.VERBOSITY+1) 
+        if self.VERBOSITY>=2 or True:
+            print('WATCHDOG: Comp=',comp)
+        gui.comp.setValue(int(comp))
+        txt="{:.1f}".format(comp)
+        gui.comp_txt.setText( txt )
             
         # Read ALC - no markings so use S-meter markings.
-        # We're worried about anything above S9 (both FT & IC)
-        # This is about 60 for Yaesu, not sure yet for IC9700
+        # On the FT991a, the ALC bar ends at ~S9+10, not sure yet for IC9700
+        # The low-level routines should be scaling everything so
+        # this corresponds to 100
         alc=sock.read_meter('ALC',VERBOSITY=self.VERBOSITY) 
         if self.VERBOSITY>=2:
-            print('\talc=',alc)
+            print('\tWATCHDOG: alc=',alc)
         gui.alc.setValue(int(alc))
         txt="{:.1f}".format(alc)
         gui.alc_txt.setText( txt )
-        if alc>60:
+        if alc>100:
             gui.alc_txt.setStyleSheet("color: rgb(255, 0, 0);")
-        elif alc<15:
+        elif alc<80:
             gui.alc_txt.setStyleSheet("color: rgb(0,255, 0);")
         else:
             gui.alc_txt.setStyleSheet("color: rgb(200,200, 0);")

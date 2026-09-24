@@ -142,6 +142,29 @@ class RIG_CONTROL():
         self.mic_txt = QLineEdit()
         grid.addWidget(self.mic_txt,row,col+5)
 
+        # Slider to adjust speech proc level
+        row += 1
+        col  = 0
+        lab = QLabel("Proc:")
+        grid.addWidget(lab,row,0)
+        self.proc_slider = QSlider(Qt.Orientation.Horizontal)
+        self.proc_slider.setMinimum(0)
+        self.proc_slider.setMaximum(100)
+        self.proc_slider.setValue(30)
+        self.proc_slider.setTickPosition(QSlider.TickPosition.TicksBelow)
+        self.proc_slider.setTickInterval(25)
+        self.proc_slider.valueChanged.connect(self.procCB)
+        grid.addWidget(self.proc_slider,row,col+1,1,4)
+        self.proc_txt = QLineEdit()
+        grid.addWidget(self.proc_txt,row,col+5)
+
+        col+=6
+        self.proc_btn = QPushButton('Proc On/Off')
+        self.proc_btn.setToolTip('Toggle Speech Processor')
+        self.proc_btn.setCheckable(True)
+        self.proc_btn.clicked.connect(self.ToggleProc)
+        grid.addWidget(self.proc_btn,row,col)
+                
         # Slider to adjust monitor level
         row += 1
         col  = 0
@@ -165,11 +188,10 @@ class RIG_CONTROL():
         self.mon_btn.clicked.connect(self.ToggleMonitor)
         grid.addWidget(self.mon_btn,row,col)
         
-        # Not sure what this is all about?!
+        # Check current rig monitor status
         if self.P.POWERED_UP:
-            gain=self.P.sock.monitor_level(-1)
+            onoff,gain=self.P.sock.monitor_level(-1,VERBOSITY=1)
             self.P.sock.monitor_level(gain)
-            self.MonitorOn = True
 
         # Slider to adjust squelch
         row += 1
@@ -369,14 +391,27 @@ class RIG_CONTROL():
         if VERBOSITY>0:
             print('RIG_STATUS: squelch=',p)
 
-        p = self.P.sock.monitor_level(-1,VERBOSITY=0)
-        self.mon_slider.setValue(p)
-        self.mon_txt.setText( "{0:,d}".format(p) )
+        onoff,lvl = self.P.sock.monitor_level(-1,VERBOSITY=0)
+        self.mon_slider.setValue(lvl)
+        self.mon_txt.setText( "{0:,d}".format(lvl) )
+        self.mon_btn.setChecked(onoff)
+        if onoff:
+            self.mon_btn.setText('Turn Monitor OFF')
+        else:
+            self.mon_btn.setText('Turn Monitor ON')
         if VERBOSITY>0:
-            print('RIG_STATUS: monitor=',p)
+            print('RIG_STATUS: monitor=',lvl)
 
-        #print('RIG STATUS - Bailing!')
-        #return
+        onoff,lvl = self.P.sock.proc_level(-1,VERBOSITY=0)
+        self.proc_slider.setValue(lvl)
+        self.proc_txt.setText( "{0:,d}".format(lvl) )
+        self.proc_btn.setChecked(onoff)
+        if onoff:
+            self.proc_btn.setText('Turn Proc OFF')
+        else:
+            self.proc_btn.setText('Turn Proc ON')
+        if VERBOSITY>0:
+            print('RIG_STATUS: proc=',lvl)
 
         p = self.P.sock.mic_settings(-1,VERBOSITY=0)
         if VERBOSITY>0:
@@ -387,17 +422,31 @@ class RIG_CONTROL():
         
         self.ContestMode=False
         
+    # Callback for Proc Button
+    def ToggleProc(self):
+        onoff,gain=self.P.sock.proc_level(-1)
+        print("TOGGLE PROC - Current status: onoff=",onoff,'\tlevel=',gain)
+        if not onoff:
+            self.P.sock.proc_level(gain)
+            self.proc_btn.setText('Turn Proc OFF')
+            self.proc_btn.setChecked(True)
+        else:
+            self.P.sock.proc_level(0)
+            self.proc_btn.setText('Turn Proc ON')
+            self.proc_btn.setChecked(False)
+    
     # Callback for Monitor Button
     def ToggleMonitor(self):
-        self.MonitorOn = not self.MonitorOn
-        print("Toggle Monitor e=",self.MonitorOn)
-        if self.MonitorOn:
-            gain=self.P.sock.monitor_level(-1)
+        onoff,gain=self.P.sock.monitor_level(-1)
+        print("TOGGLE MONITOR - Current status: onoff=",onoff,'\tlevel=',gain)
+        if not onoff:
             self.P.sock.monitor_level(gain)
             self.mon_btn.setText('Turn Monitor OFF')
+            self.mon_btn.setChecked(True)
         else:
             self.P.sock.monitor_level(0)
             self.mon_btn.setText('Turn Monitor ON')
+            self.mon_btn.setChecked(False)
     
     # Callback for Contest Mode
     def ToggleContestMode(self):
@@ -444,11 +493,21 @@ class RIG_CONTROL():
     # Callback for monitor level slider
     def monitorCB(self,iopt=None):
         if iopt<0:
-            lvl = self.P.sock.monitor_gain(-1,VERBOSITY=1)
+            onoff,lvl = self.P.sock.monitor_level(-1,VERBOSITY=1)
             self.mon_slider.setValue(lvl)
         else:
             lvl = self.mon_slider.value()
             self.P.sock.monitor_level(lvl,VERBOSITY=0)
         self.mon_txt.setText( "{0:,d}".format(lvl) )
+        
+    # Callback for proc level slider
+    def procCB(self,iopt=None):
+        if iopt<0:
+            onoff,lvl = self.P.sock.proc_level(-1,VERBOSITY=1)
+            self.proc_slider.setValue(lvl)
+        else:
+            lvl = self.proc_slider.value()
+            self.P.sock.proc_level(lvl,VERBOSITY=0)
+        self.proc_txt.setText( "{0:,d}".format(lvl) )
         
         

@@ -128,12 +128,11 @@ class RIG_COMMON():
             self.split.setCheckable( True )
 
             if self.P.POWERED_UP:
-                split = self.P.sock.split_mode(-1)
+                split = self.P.sock.split_mode(-1,VERBOSITY=1)
+                if split:
+                    split = self.P.sock.split_mode(0,VERBOSITY=1)
                 self.split.setChecked( split )
                 print('Split is ',split,self.P.sock.rig_type)
-                if split and self.P.sock.rig_type=='Hamlib':
-                    # For some reason, Hamlib needs this for things to work properly
-                    split = self.P.sock.split_mode(1)
         else:
             self.split=None
 
@@ -170,6 +169,15 @@ class RIG_COMMON():
         self.tuner_btn2.setToolTip('Run Tuner')
         self.tuner_btn2.clicked.connect(self.tune)
         self.grid.addWidget(self.tuner_btn2,row,col)
+
+        # Add Sat Mode Button
+        col+=2
+        if self.P.sock.rig_type2 in ['IC9700']:
+            self.satmode_btn = QPushButton('Sat Mode') 
+            self.satmode_btn.setToolTip('Select Sat Mode')
+            self.satmode_btn.clicked.connect(self.toggle_satmode)
+            self.grid.addWidget(self.satmode_btn,row,col)
+            self.satmode_btn.setCheckable( True )
 
         # Add filter selectors
         col=0
@@ -251,13 +259,16 @@ class RIG_COMMON():
         self.comp.setMaximum(MAX_METER)
         self.grid.addWidget(self.comp,row,col+1,1,3)
         self.comp.setTextVisible(False)
+        self.comp_txt = QLineEdit()
+        self.grid.addWidget(self.comp_txt,row,col+4)
         
         # Add ALC meter
         row+=1
         lb=QLabel("ALC:")
         self.grid.addWidget(lb,row,col)
         self.alc = QProgressBar()
-        self.alc.setMaximum(MAX_METER)
+        #self.alc.setMaximum(MAX_METER)
+        self.alc.setMaximum(200)
         self.grid.addWidget(self.alc,row,col+1,1,3)
         self.alc.setTextVisible(False)
         self.alc_txt = QLineEdit()
@@ -436,16 +447,43 @@ class RIG_COMMON():
         
     # Callback to toggle split mode
     def toggle_split(self):
-        splt = self.P.sock.split_mode(-1)
-        print('Toggle split',splt)
+        splt = self.P.sock.split_mode(-1,VERBOSITY=1)
+        print('\nTOGGLE SPLIT: Current split=',splt)
         if splt:
-            print('Split is on - turning off')
-            self.P.sock.split_mode(0)
+            print('\tSplit is on - turning off')
+            self.P.sock.split_mode(0,VERBOSITY=1)
             self.split.setChecked( False )
         else:
-            print('Split is off - turning on')
-            self.P.sock.split_mode(1)
+            print('\tSplit is off - turning on')
+            self.P.sock.split_mode(1,VERBOSITY=1)
             self.split.setChecked( True )
+
+    # Callback to sat mode
+    def toggle_satmode(self):
+        print('Toggle Sat Mode')
+        if self.satmode_btn.isChecked():
+            onoff=1
+            self.satmode_btn.setStyleSheet('QPushButton { \
+            background-color: red; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            #self.satmode_btn.setText('')
+        else:
+            onoff=0
+            self.satmode_btn.setStyleSheet('QPushButton { \
+            background-color: limegreen; \
+            border :1px inset ; \
+            border-radius: 5px; \
+            border-color: gray; \
+            font: bold 14px; \
+            padding: 4px; \
+            }')
+            #self.satmode_btn.setText('')
+        self.P.sock.sat_mode(onoff,VERBOSITY=0)
 
     # Callback to toggle Tx Power between 100W and 5W
     def toggle_qro_qrp(self):
@@ -594,7 +632,8 @@ class RIG_COMMON():
 
                 # Check Split & set VFO B if necessary
                 # Assume inverting transponder for now, fix this later
-                splt = self.P.sock.split_mode(-1)
+                print('SET RIG MODE: Checking split ...')
+                splt = self.P.sock.split_mode(-1,VERBOSITY=1)
                 if splt:
                     if mode1=='CW':
                         mode2='CW-LSB'
@@ -755,7 +794,8 @@ class RIG_VFOS():
         else:
 
             # Set radio according to specified mode
-            split = self.P.sock.split_mode(-1)
+            print('SET VFO MODE - Checking Split ...')
+            split = self.P.sock.split_mode(-1,VERBOSITY=1)
             if isinstance(mode, int):
                 mode=self.MODE_LIST[mode]
             print('SET_VFO_MODE: Setting radio vfo',vfo,'to',mode,'\tsplit=',split)
@@ -769,7 +809,8 @@ class RIG_VFOS():
         print("\nRIG_VFOS: Set Sat Mode ...",mode)
 
         # Split mode
-        self.P.sock.split_mode(1)
+        print('SET SAT MODE: Setting Split ON ...')
+        self.P.sock.split_mode(1,VERBOSITY=1)
 
         mode1=mode
         if mode=='FM':
