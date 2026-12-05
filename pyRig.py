@@ -13,6 +13,11 @@
 # Sample usage:
 #     pyRig.py -rig DIRECT FTdx3000
 #
+# To Do:
+#    - Widen Filters? 1800 Hz now?
+#    - Filter doesn't match WF (waterfall?)
+#    - Mode doesn't stay on USB when selected?
+#
 ############################################################################
 #
 # This program is free software: you can redistribute it and/or modify
